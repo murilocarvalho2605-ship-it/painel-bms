@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de BMs — Gestor de Tráfego</title>
+<style>
+:root {
+  --bg: #ffffff;
+  --bg2: #f9fafb;
+  --bg3: #f3f4f6;
+  --text: #111827;
+  --text2: #6b7280;
+  --text3: #9ca3af;
+  --border: #e5e7eb;
+  --border2: #d1d5db;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --font: 'Inter', system-ui, -apple-system, sans-serif;
+  --mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111827; --bg2: #1f2937; --bg3: #374151;
+    --text: #f9fafb; --text2: #9ca3af; --text3: #6b7280;
+    --border: #374151; --border2: #4b5563;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg3); color: var(--text); min-height: 100vh; }
+
+/* layout */
+.shell { max-width: 1280px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+header { background: var(--bg); border-bottom: 1px solid var(--border); padding: 0 1.5rem; position: sticky; top: 0; z-index: 50; }
+.header-inner { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; height: 56px; gap: 12px; }
+.logo { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+.logo span { color: #2563eb; }
+.nav { display: flex; gap: 0; }
+.nt { padding: 0 18px; height: 56px; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; color: var(--text2); display: flex; align-items: center; border: none; background: none; font-family: var(--font); }
+.nt.active { color: var(--text); border-bottom: 2px solid #111827; font-weight: 500; }
+.nt:hover:not(.active) { color: var(--text); }
+.header-actions { display: flex; gap: 8px; }
+
+.sc { display: none; padding-top: 1.5rem; }
+.sc.active { display: block; }
+
+/* buttons */
+.btn { font-size: 12px; padding: 6px 12px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); cursor: pointer; font-family: var(--font); white-space: nowrap; transition: background .1s; }
+.btn:hover { background: var(--bg2); }
+.btn.primary { background: #111827; color: #fff; border-color: #111827; }
+.btn.primary:hover { background: #1f2937; }
+.btn.sm { font-size: 11px; padding: 4px 10px; }
+.btn.xs { font-size: 10px; padding: 2px 7px; }
+.btn.ghost { border-color: transparent; color: var(--text2); }
+.btn.ghost:hover { background: var(--bg2); }
+.btn.danger { border-color: #fca5a5; color: #991b1b; }
+.btn.danger:hover { background: #fef2f2; }
+.btn.add { border-color: #6ee7b7; color: #065f46; background: #f0fdf4; }
+.btn.add:hover { background: #dcfce7; }
+.btn.save { border-color: #6ee7b7; color: #065f46; background: #f0fdf4; }
+
+/* confirm modal */
+.confirm-bg { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(0,0,0,.5); align-items: center; justify-content: center; }
+.confirm-bg.open { display: flex; }
+.confirm-box { background: var(--bg); border: 1px solid var(--border2); border-radius: var(--radius-lg); padding: 1.5rem; width: 380px; max-width: 92vw; }
+.confirm-icon { width: 42px; height: 42px; border-radius: 50%; background: #fef2f2; border: 1px solid #fca5a5; display: flex; align-items: center; justify-content: center; margin-bottom: 12px; font-size: 20px; }
+.confirm-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.confirm-msg { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 1.25rem; }
+.confirm-item { font-weight: 600; color: var(--text); }
+.confirm-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* summary */
+.top-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 10px; }
+.top-bar h1 { font-size: 20px; font-weight: 700; }
+.top-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+.metric { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: .9rem 1rem; }
+.metric-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+.metric-val { font-size: 22px; font-weight: 700; }
+.mv-blue { color: #2563eb; } .mv-green { color: #16a34a; } .mv-amber { color: #d97706; }
+
+.filters { display: flex; gap: 8px; margin-bottom: 1rem; flex-wrap: wrap; }
+.filters input, .filters select { font-size: 13px; padding: 7px 11px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); font-family: var(--font); }
+.filters input { min-width: 220px; }
+
+/* BM cards */
+.bm-list { display: flex; flex-direction: column; gap: 10px; }
+.bm-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg); overflow: hidden; }
+.bm-header { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; cursor: pointer; user-select: none; gap: 10px; }
+.bm-header:hover { background: var(--bg2); }
+.bm-left { display: flex; align-items: center; gap: 11px; }
+.bm-avatar { width: 36px; height: 36px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.av-meta { background: #dbeafe; color: #1e40af; }
+.av-tiktok { background: #fce7f3; color: #831843; }
+.av-google { background: #dcfce7; color: #14532d; }
+.bm-name { font-size: 14px; font-weight: 600; }
+.bm-sub { font-size: 10px; color: var(--text3); font-family: var(--mono); margin-top: 2px; }
+.bm-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.badge { display: inline-block; font-size: 10px; padding: 3px 8px; border-radius: 20px; font-weight: 600; }
+.badge.ativa { background: #dcfce7; color: #14532d; }
+.badge.pausada { background: #f3f4f6; color: #374151; }
+.badge.limitada { background: #fef3c7; color: #92400e; }
+.badge.meta { background: #dbeafe; color: #1e40af; }
+.badge.tiktok { background: #fce7f3; color: #831843; }
+.badge.google { background: #dcfce7; color: #14532d; }
+.chevron { font-size: 10px; color: var(--text3); transition: transform .15s; }
+.chevron.open { transform: rotate(180deg); }
+
+.bm-body { display: none; border-top: 1px solid var(--border); }
+.bm-body.open { display: block; }
+.bm-section { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+.bm-section:last-child { border-bottom: none; }
+.sec-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.sec-label { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+.sec-hint { font-weight: 400; font-style: italic; text-transform: none; letter-spacing: 0; }
+
+/* chips */
+.chip-list { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 20px; font-size: 11px; background: var(--bg); }
+.chip.editing { border-color: #2563eb; background: #eff6ff; }
+.chip-text { cursor: pointer; }
+.chip-text:hover { text-decoration: underline; text-decoration-style: dotted; }
+.chip-rm { cursor: pointer; color: var(--text3); font-size: 11px; line-height: 1; padding: 0 1px; }
+.chip-rm:hover { color: #991b1b; }
+.chip-input { font-size: 11px; border: none; outline: none; background: transparent; min-width: 80px; color: var(--text); font-family: var(--font); }
+
+/* inline add */
+.add-row { display: none; margin-top: 7px; padding: 9px 11px; background: var(--bg2); border-radius: var(--radius); border: 1px solid var(--border); }
+.add-row.open { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.add-row input, .add-row select { font-size: 12px; padding: 5px 9px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); font-family: var(--font); }
+
+/* accounts table */
+.acc-wrap { overflow-x: auto; }
+.acc-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 820px; }
+.acc-table th { padding: 7px 11px; text-align: left; font-size: 10px; font-weight: 700; color: var(--text2); border-bottom: 1px solid var(--border); background: var(--bg2); white-space: nowrap; letter-spacing: .04em; text-transform: uppercase; }
+.acc-table td { padding: 8px 11px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.acc-table tr:last-child td { border-bottom: none; }
+.acc-table tr:hover td { background: var(--bg2); }
+.acc-name { font-weight: 600; font-size: 12px; }
+.acc-id { font-family: var(--mono); font-size: 10px; color: var(--text3); }
+.status-sel { font-size: 11px; padding: 2px 7px; border-radius: 20px; border: 1px solid var(--border2); background: var(--bg); color: var(--text); cursor: pointer; font-family: var(--font); }
+.daily-limit-val { font-size: 11px; font-weight: 600; cursor: pointer; color: var(--text); }
+.daily-limit-val:hover { text-decoration: underline; text-decoration-style: dotted; }
+.daily-limit-none { font-size: 11px; color: var(--text3); cursor: pointer; }
+.daily-limit-none:hover { color: var(--text2); }
+.daily-input { font-size: 11px; padding: 3px 7px; border-radius: var(--radius); border: 1px solid #2563eb; background: var(--bg); color: var(--text); width: 90px; font-family: var(--font); }
+
+.add-acc-form { display: none; padding: 13px 16px; background: var(--bg2); border-top: 1px solid var(--border); }
+.add-acc-form.open { display: block; }
+.aag { display: grid; grid-template-columns: 1.5fr 1fr 90px 120px 120px; gap: 9px; margin-bottom: 9px; }
+.aag2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 9px; }
+.al { font-size: 10px; color: var(--text2); margin-bottom: 3px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.add-acc-form input, .add-acc-form select { font-size: 12px; padding: 6px 9px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); width: 100%; font-family: var(--font); }
+
+/* log */
+.log-list { display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.log-item { display: flex; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
+.log-item:last-child { border-bottom: none; }
+.log-time { color: var(--text3); white-space: nowrap; font-size: 11px; min-width: 112px; }
+.log-bm { font-weight: 600; min-width: 120px; }
+.log-msg { color: var(--text2); }
+.empty { text-align: center; padding: 3rem; color: var(--text2); font-size: 13px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+
+/* form */
+.form-card { border: 1px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 14px; overflow: hidden; background: var(--bg); }
+.fch { padding: 11px 16px; background: var(--bg2); border-bottom: 1px solid var(--border); }
+.fch h3 { font-size: 14px; font-weight: 600; }
+.fcb { padding: 16px; }
+.fg { margin-bottom: 11px; }
+.fg:last-child { margin-bottom: 0; }
+.fg label { font-size: 11px; color: var(--text2); display: block; margin-bottom: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.fg input, .fg select, .fg textarea { width: 100%; font-size: 13px; padding: 8px 11px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--bg); color: var(--text); font-family: var(--font); }
+.fg textarea { resize: vertical; min-height: 52px; font-size: 12px; }
+.r2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+.r3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 11px; }
+.dyn { border: 1px solid var(--border); border-radius: var(--radius); padding: 11px 13px; background: var(--bg2); position: relative; margin-bottom: 9px; }
+.form-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.prog { display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
+.pd { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.pd.done { background: #111827; color: #fff; border-color: #111827; }
+.pd.act { border-color: #111827; color: #111827; }
+.pl { flex: 1; height: 1px; background: var(--border); }
+.toast { display: none; padding: 10px 14px; background: #dcfce7; border: 1px solid #16a34a; border-radius: var(--radius); font-size: 13px; color: #14532d; margin-bottom: 1rem; font-weight: 500; }
+
+@media (max-width: 640px) {
+  .r2, .r3 { grid-template-columns: 1fr; }
+  .aag { grid-template-columns: 1fr 1fr; }
+  .aag2 { grid-template-columns: 1fr; }
+  .bm-right { display: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">Painel <span>BMs</span></div>
+    <nav class="nav">
+      <button class="nt active" onclick="goTab('dash',this)">Painel</button>
+      <button class="nt" onclick="goTab('form',this)">+ Nova BM</button>
+      <button class="nt" onclick="goTab('log',this)">Histórico</button>
+    </nav>
+    <div class="header-actions">
+      <button class="btn sm" onclick="exportCSV()">Exportar CSV</button>
+    </div>
+  </div>
+</header>
+
+<!-- CONFIRM MODAL -->
+<div class="confirm-bg" id="confirmBg">
+  <div class="confirm-box">
+    <div class="confirm-icon">⚠️</div>
+    <div class="confirm-title" id="confirmTitle">Confirmar exclusão</div>
+    <div class="confirm-msg" id="confirmMsg"></div>
+    <div class="confirm-actions">
+      <button class="btn ghost" onclick="closeConfirm()">Cancelar</button>
+      <button class="btn danger" id="confirmOkBtn">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+
+<!-- PAINEL -->
+<div class="sc active" id="sc-dash">
+  <div class="top-bar">
+    <h1>Painel de BMs</h1>
+    <div class="top-actions">
+      <select id="platFilter" onchange="rd()" style="font-size:12px;padding:6px 10px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text);font-family:var(--font);">
+        <option value="all">Todas as plataformas</option>
+        <option value="meta">Meta Ads</option>
+        <option value="tiktok">TikTok Ads</option>
+        <option value="google">Google Ads</option>
+      </select>
+      <button class="btn primary" onclick="goTab('form',document.querySelectorAll('.nt')[1])">+ Nova BM</button>
+    </div>
+  </div>
+  <div class="summary-grid">
+    <div class="metric"><div class="metric-label">BMs totais</div><div class="metric-val mv-blue" id="s-bms">0</div></div>
+    <div class="metric"><div class="metric-label">Contas ativas</div><div class="metric-val mv-green" id="s-active">0</div></div>
+    <div class="metric"><div class="metric-label">Limitadas</div><div class="metric-val mv-amber" id="s-lim">0</div></div>
+    <div class="metric"><div class="metric-label">Invest. total/mês</div><div class="metric-val" id="s-inv" style="font-size:15px">R$ 0</div></div>
+    <div class="metric"><div class="metric-label">Limite diário total</div><div class="metric-val" id="s-daily" style="font-size:15px">R$ 0</div></div>
+  </div>
+  <div class="filters">
+    <input type="text" id="searchInput" placeholder="Buscar BM, conta, oferta, perfil..." oninput="rd()">
+    <select id="stFilter" onchange="rd()" style="font-size:13px;padding:7px 11px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--bg);color:var(--text);font-family:var(--font);">
+      <option value="all">Todos os status</option>
+      <option value="ativa">Ativa</option>
+      <option value="pausada">Pausada</option>
+      <option value="limitada">Limitada</option>
+    </select>
+  </div>
+  <div class="bm-list" id="bmList"></div>
+</div>
+
+<!-- CADASTRO -->
+<div class="sc" id="sc-form">
+  <div class="toast" id="toast"></div>
+  <div class="prog" id="prog"></div>
+  <div id="s1">
+    <div class="form-card"><div class="fch"><h3>Dados da BM</h3></div>
+      <div class="fcb">
+        <div class="r2">
+          <div class="fg"><label>Plataforma</label><select id="fp"><option value="meta">Meta Ads</option><option value="tiktok">TikTok Ads</option><option value="google">Google Ads</option></select></div>
+          <div class="fg"><label>Status</label><select id="fst"><option value="ativa">Ativa</option><option value="pausada">Pausada</option><option value="limitada">Limitada</option></select></div>
+        </div>
+        <div class="r2">
+          <div class="fg"><label>Nome da BM</label><input id="fn" placeholder="Ex: BM Brasil 03"></div>
+          <div class="fg"><label>ID da BM</label><input id="fi" placeholder="Ex: 309284756012345"></div>
+        </div>
+        <div class="fg"><label>Observações</label><textarea id="fno" placeholder="Notas livres..."></textarea></div>
+      </div>
+    </div>
+    <div class="form-actions"><span></span><button class="btn primary" onclick="gs(2)">Próximo — Perfis →</button></div>
+  </div>
+  <div id="s2" style="display:none">
+    <div class="form-card"><div class="fch"><h3>Perfis com acesso</h3></div>
+      <div class="fcb"><div id="fpl"></div><button class="btn sm add" onclick="afp()">+ Perfil</button></div>
+    </div>
+    <div class="form-actions"><button class="btn ghost" onclick="gs(1)">← Voltar</button><button class="btn primary" onclick="gs(3)">Próximo — Contas →</button></div>
+  </div>
+  <div id="s3" style="display:none">
+    <div class="form-card"><div class="fch"><h3>Contas de anúncio</h3></div>
+      <div class="fcb"><div id="fal"></div><button class="btn sm add" onclick="afa()">+ Conta</button></div>
+    </div>
+    <div class="form-actions"><button class="btn ghost" onclick="gs(2)">← Voltar</button><button class="btn primary" onclick="saveBM()">Salvar BM</button></div>
+  </div>
+</div>
+
+<!-- HISTÓRICO -->
+<div class="sc" id="sc-log">
+  <div class="top-bar" style="margin-bottom:1rem;"><h1>Histórico de alterações</h1><button class="btn sm danger" onclick="askClearLog()">Limpar histórico</button></div>
+  <div id="logList"></div>
+</div>
+
+</div><!-- /shell -->
+
+<script>
+let bms=[], logs=[], fpc=0, fac=0;
+
+function confirm2(title,msg,cb){
+  document.getElementById('confirmTitle').textContent=title;
+  document.getElementById('confirmMsg').innerHTML=msg;
+  document.getElementById('confirmOkBtn').onclick=()=>{closeConfirm();cb();};
+  document.getElementById('confirmBg').classList.add('open');
+}
+function closeConfirm(){document.getElementById('confirmBg').classList.remove('open');}
+
+function load(){
+  try{bms=JSON.parse(localStorage.getItem('bm_v6')||'[]');}catch(e){bms=[];}
+  try{logs=JSON.parse(localStorage.getItem('bm_log3')||'[]');}catch(e){logs=[];}
+  if(!bms.length) bms=demo();
+}
+function persist(){try{localStorage.setItem('bm_v6',JSON.stringify(bms));}catch(e){}}
+function persistLog(){try{localStorage.setItem('bm_log3',JSON.stringify(logs.slice(0,300)));}catch(e){}}
+function logChange(bmName,msg){const d=new Date();logs.unshift({t:d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),bm:bmName,msg});persistLog();}
+
+function demo(){return[
+  {platform:'meta',name:'BM Brasil 01',bmId:'104728394012345',status:'ativa',notes:'BM principal',
+   profiles:[{name:'João Silva',email:'joao@empresa.com',role:'Admin'},{name:'Maria Souza',email:'maria@empresa.com',role:'Analista'}],
+   accounts:[
+     {name:'Conta BR - Suplemento A',id:'act_284930192',status:'ativa',cards:['**** 4821'],offers:['Suplemento X','Suplemento Y Plus'],invest:7000,dailyLimit:350,notes:''},
+     {name:'Conta BR - Ebook Keto',id:'act_394010293',status:'pausada',cards:['**** 7703'],offers:[],invest:5000,dailyLimit:0,notes:'Disponível para novo produto'}
+   ]},
+  {platform:'meta',name:'BM EUA 02',bmId:'209384756098123',status:'limitada',notes:'',
+   profiles:[{name:'Pedro Costa',email:'pedro@empresa.com',role:'Admin'}],
+   accounts:[{name:'Conta US - Skincare',id:'act_102938475',status:'limitada',cards:['**** 3319','**** 7821'],offers:['Creme Antienvelhecimento V2'],invest:22000,dailyLimit:800,notes:'Restrição ativa'}]},
+  {platform:'tiktok',name:'TT Business BR',bmId:'TT-7392810456',status:'ativa',notes:'',
+   profiles:[{name:'Ana Lima',email:'ana@empresa.com',role:'Admin'},{name:'Carlos Mendes',email:'carlos@empresa.com',role:'Operador'}],
+   accounts:[{name:'TikTok Fashion BR',id:'tt_192837465',status:'ativa',cards:['**** 5544'],offers:['Moda Feminina Verão','Bolsa Premium'],invest:6000,dailyLimit:200,notes:''}]},
+];}
+
+function goTab(id,el){
+  document.querySelectorAll('.nt').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.sc').forEach(s=>s.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('sc-'+id).classList.add('active');
+  if(id==='dash') rd();
+  if(id==='form') resetForm();
+  if(id==='log') renderLog();
+}
+
+function ini(n){return(n||'?').split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();}
+function fmt(v){return'R$ '+(parseFloat(v)||0).toLocaleString('pt-BR');}
+function avCls(p){return p==='tiktok'?'av-tiktok':p==='google'?'av-google':'av-meta';}
+function platB(p){const m={meta:'Meta',tiktok:'TikTok',google:'Google'};return`<span class="badge ${p}">${m[p]||p}</span>`;}
+
+const chipCBs={};
+function uid(){return Math.random().toString(36).slice(2,8);}
+
+function makeChip(text,onCommit,onRemoveFn,removable=true){
+  const id='c'+uid();
+  chipCBs[id]=onCommit;
+  const rm=removable?`<span class="chip-rm" onclick="${onRemoveFn}" title="Remover">✕</span>`:'';
+  return`<span class="chip" id="${id}">
+    <span class="chip-text" onclick="activateChip('${id}')" title="Clique para editar">${text}</span>
+    ${rm}
+  </span>`;
+}
+function activateChip(id){
+  const el=document.getElementById(id);
+  if(!el||el.classList.contains('editing'))return;
+  const cur=el.querySelector('.chip-text').textContent.trim();
+  el.classList.add('editing');
+  const inpId='ci'+uid();
+  el.innerHTML=`<input class="chip-input" id="${inpId}" value="${cur}" style="width:${Math.max(80,cur.length*7)}px">
+    <span class="chip-rm" onclick="commitChip('${id}','${inpId}')" style="color:#065f46;font-size:14px;font-weight:700" title="Salvar">✓</span>
+    <span class="chip-rm" onclick="rd()" title="Cancelar">✕</span>`;
+  const inp=document.getElementById(inpId);
+  inp?.focus();inp?.select();
+  inp?.addEventListener('keydown',e=>{if(e.key==='Enter')commitChip(id,inpId);if(e.key==='Escape')rd();});
+}
+function commitChip(id,inpId){
+  const val=document.getElementById(inpId)?.value.trim();
+  if(val&&chipCBs[id]){chipCBs[id](val);persist();rd();}
+}
+
+function renderDailyLimit(bi,ai){
+  const acc=bms[bi].accounts[ai];
+  const v=acc.dailyLimit;
+  if(v>0) return`<span class="daily-limit-val" onclick="editDailyLimit(${bi},${ai})" title="Clique para editar">R$ ${v.toLocaleString('pt-BR')}</span>`;
+  return`<span class="daily-limit-none" onclick="editDailyLimit(${bi},${ai})" title="Definir limite diário">Sem limite</span>`;
+}
+function editDailyLimit(bi,ai){
+  const acc=bms[bi].accounts[ai];
+  const cell=document.querySelector(`[onclick="editDailyLimit(${bi},${ai})"]`)?.closest('td');
+  if(!cell)return;
+  const inpId='dlinp'+uid();
+  cell.innerHTML=`<div style="display:flex;gap:5px;align-items:center;">
+    <input class="daily-input" id="${inpId}" type="number" min="0" placeholder="0" value="${acc.dailyLimit||''}">
+    <span class="chip-rm" onclick="saveDailyLimit(${bi},${ai},'${inpId}')" style="color:#065f46;font-size:14px;font-weight:700" title="Salvar">✓</span>
+    <span class="chip-rm" onclick="rd()" title="Cancelar">✕</span>
+  </div>`;
+  const inp=document.getElementById(inpId);
+  inp?.focus();
+  inp?.addEventListener('keydown',e=>{if(e.key==='Enter')saveDailyLimit(bi,ai,inpId);if(e.key==='Escape')rd();});
+}
+function saveDailyLimit(bi,ai,inpId){
+  const val=parseFloat(document.getElementById(inpId)?.value)||0;
+  const old=bms[bi].accounts[ai].dailyLimit;
+  bms[bi].accounts[ai].dailyLimit=val;
+  logChange(bms[bi].name,`Limite diário de "${bms[bi].accounts[ai].name}" ${old>0?`alterado de R$ ${old.toLocaleString('pt-BR')} para`:'definido como'} R$ ${val.toLocaleString('pt-BR')}`);
+  persist();rd();
+}
+
+function filtered(){
+  const q=(document.getElementById('searchInput')?.value||'').toLowerCase();
+  const st=document.getElementById('stFilter')?.value||'all';
+  const pl=document.getElementById('platFilter')?.value||'all';
+  return bms.filter(bm=>(pl==='all'||bm.platform===pl)&&(st==='all'||bm.status===st||bm.accounts.some(a=>a.status===st))&&(!q||JSON.stringify(bm).toLowerCase().includes(q)));
+}
+
+function rd(){
+  const list=filtered();
+  const el=document.getElementById('bmList');
+  if(!list.length){el.innerHTML='<div class="empty">Nenhuma BM encontrada.</div>';us([]);return;}
+  el.innerHTML=list.map(bm=>{
+    const bi=bms.indexOf(bm);
+    const active=bm.accounts.filter(a=>a.status==='ativa').length;
+    const invest=bm.accounts.reduce((s,a)=>s+(parseFloat(a.invest)||0),0);
+    const dailyTotal=bm.accounts.reduce((s,a)=>s+(parseFloat(a.dailyLimit)||0),0);
+
+    const profChips=(bm.profiles||[]).map((p,pi)=>{
+      const roles=['Admin','Analista','Operador','Financeiro','Editor'];
+      return`<span class="chip">
+        <span style="width:18px;height:18px;border-radius:50%;background:#bfdbfe;display:inline-flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:#1e40af;flex-shrink:0;">${ini(p.name)}</span>
+        ${makeChip(p.name,v=>{logChange(bm.name,`Perfil renomeado: "${p.name}" → "${v}"`);p.name=v;},'',false)}
+        <select class="status-sel" style="font-size:10px;border-radius:10px;padding:1px 5px;border-color:transparent;" onchange="logChange(bms[${bi}].name,'Cargo de &quot;'+bms[${bi}].profiles[${pi}].name+'&quot; → '+this.value);bms[${bi}].profiles[${pi}].role=this.value;persist();">
+          ${roles.map(r=>`<option ${r===p.role?'selected':''}>${r}</option>`).join('')}
+        </select>
+        <span class="chip-rm" onclick="askRmPerfil(${bi},${pi})" title="Remover perfil">✕</span>
+      </span>`;
+    }).join('');
+
+    const addPRow=`<div class="add-row" id="addp-${bi}">
+      <input id="pn-${bi}" placeholder="Nome completo" style="width:150px">
+      <input id="pe-${bi}" placeholder="E-mail" style="width:160px">
+      <select id="pr-${bi}"><option>Admin</option><option>Analista</option><option>Operador</option><option>Financeiro</option><option>Editor</option></select>
+      <button class="btn xs save" onclick="addPerfil(${bi})">Adicionar</button>
+      <button class="btn xs ghost" onclick="toggleRow('addp-${bi}')">Cancelar</button>
+    </div>`;
+
+    const accRows=(bm.accounts||[]).map((acc,ai)=>{
+      const cardChips=acc.cards.map((c,ci)=>makeChip(c,v=>{logChange(bm.name,`Cartão de "${acc.name}": "${c}" → "${v}"`);acc.cards[ci]=v;},`askRmCard(${bi},${ai},${ci})`)).join('');
+      const addCardRow=`<div class="add-row" id="addc-${bi}-${ai}">
+        <input id="nc-${bi}-${ai}" placeholder="**** 1234" style="width:110px">
+        <button class="btn xs save" onclick="addCard(${bi},${ai})">Adicionar</button>
+        <button class="btn xs ghost" onclick="toggleRow('addc-${bi}-${ai}')">Cancelar</button>
+      </div>`;
+      const offerChips=acc.offers.map((o,oi)=>makeChip(o,v=>{logChange(bm.name,`Oferta de "${acc.name}": "${o}" → "${v}"`);acc.offers[oi]=v;},`askRmOffer(${bi},${ai},${oi})`)).join('');
+      const addOfferRow=`<div class="add-row" id="addo-${bi}-${ai}">
+        <input id="no-${bi}-${ai}" placeholder="Nome do produto/oferta" style="width:210px">
+        <button class="btn xs save" onclick="addOffer(${bi},${ai})">Adicionar</button>
+        <button class="btn xs ghost" onclick="toggleRow('addo-${bi}-${ai}')">Cancelar</button>
+      </div>`;
+      const stOpts=['ativa','pausada','limitada'].map(s=>`<option ${s===acc.status?'selected':''}>${s}</option>`).join('');
+      return`<tr>
+        <td><div class="acc-name">${acc.name}</div><div class="acc-id">${acc.id||'—'}</div></td>
+        <td><select class="status-sel badge ${acc.status}" onchange="changeAcc(${bi},${ai},'status',this.value)">${stOpts}</select></td>
+        <td>${renderDailyLimit(bi,ai)}</td>
+        <td>
+          <div class="chip-list">${cardChips}<button class="btn xs add" onclick="toggleRow('addc-${bi}-${ai}')">+ Cartão</button></div>
+          ${addCardRow}
+        </td>
+        <td>
+          <div class="chip-list">${offerChips}<button class="btn xs add" onclick="toggleRow('addo-${bi}-${ai}')">+ Oferta</button></div>
+          ${addOfferRow}
+        </td>
+        <td>${makeChip(fmt(acc.invest),v=>{const n=parseFloat(v.replace(/[^\d,.]/g,'').replace(',','.'))||0;logChange(bm.name,`Investimento de "${acc.name}" → R$ ${n.toLocaleString('pt-BR')}`);acc.invest=n;},'',false)}</td>
+        <td>${makeChip(acc.notes||'—',v=>{logChange(bm.name,`Nota de "${acc.name}" atualizada`);acc.notes=v;},'',false)}</td>
+        <td><button class="btn xs danger" onclick="askRmAcc(${bi},${ai})">✕</button></td>
+      </tr>`;
+    }).join('');
+
+    const aafId=`aaf-${bi}`;
+    const addAccForm=`<div class="add-acc-form" id="${aafId}">
+      <div class="aag">
+        <div><div class="al">Nome da conta</div><input id="aan-${bi}" placeholder="Conta BR - Produto A"></div>
+        <div><div class="al">ID</div><input id="aai-${bi}" placeholder="act_12345"></div>
+        <div><div class="al">Status</div><select id="aas-${bi}"><option>ativa</option><option>pausada</option><option>limitada</option></select></div>
+        <div><div class="al">Invest. mensal (R$)</div><input type="number" id="aainv-${bi}" placeholder="0"></div>
+        <div><div class="al">Limite diário (R$)</div><input type="number" id="aadl-${bi}" placeholder="0"></div>
+      </div>
+      <div class="aag2">
+        <div><div class="al">Cartões (vírgula)</div><input id="aac-${bi}" placeholder="**** 1234, **** 5678"></div>
+        <div><div class="al">Ofertas (vírgula)</div><input id="aao-${bi}" placeholder="Produto A, Produto B"></div>
+      </div>
+      <div style="display:flex;gap:7px;">
+        <button class="btn sm save" onclick="addAcc(${bi})">Adicionar conta</button>
+        <button class="btn sm ghost" onclick="toggleRow('${aafId}')">Cancelar</button>
+      </div>
+    </div>`;
+
+    return`<div class="bm-card">
+      <div class="bm-header" onclick="toggleCard(this)">
+        <div class="bm-left">
+          <div class="bm-avatar ${avCls(bm.platform)}">${ini(bm.name)}</div>
+          <div>
+            <div class="bm-name">${bm.name}
+              <select class="status-sel badge ${bm.status}" style="margin-left:7px" onchange="changeBM(${bi},'status',this.value)">
+                ${['ativa','pausada','limitada'].map(s=>`<option ${s===bm.status?'selected':''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div class="bm-sub">ID: ${bm.bmId||'—'} · cadastrada em ${bm.created_at||'—'}</div>
+          </div>
+        </div>
+        <div class="bm-right">
+          ${platB(bm.platform)}
+          <span style="font-size:11px;color:var(--text2)">${active}/${bm.accounts.length} ativas</span>
+          <span style="font-size:11px;color:var(--text2)">Limite diário: <strong>${dailyTotal>0?fmt(dailyTotal):'—'}</strong></span>
+          <span style="font-size:12px;font-weight:700;color:#d97706">${fmt(invest)}/mês</span>
+          <button class="btn xs danger" onclick="event.stopPropagation();askDeleteBM(${bi})">Excluir BM</button>
+          <span class="chevron">▼</span>
+        </div>
+      </div>
+      <div class="bm-body">
+        <div class="bm-section">
+          <div class="sec-header">
+            <span class="sec-label">Perfis com acesso <span class="sec-hint">— clique no nome para editar</span></span>
+            <button class="btn xs add" onclick="event.stopPropagation();toggleRow('addp-${bi}')">+ Perfil</button>
+          </div>
+          <div class="chip-list">${profChips||'<span style="font-size:11px;color:var(--text2)">Nenhum perfil cadastrado</span>'}</div>
+          ${addPRow}
+        </div>
+        <div class="bm-section">
+          <div class="sec-header">
+            <span class="sec-label">Contas de anúncio <span class="sec-hint">— clique em qualquer campo para editar</span></span>
+            <button class="btn xs add" onclick="event.stopPropagation();toggleRow('${aafId}')">+ Conta</button>
+          </div>
+          <div class="acc-wrap">
+            <table class="acc-table">
+              <thead><tr><th>Conta / ID</th><th>Status</th><th>Limite diário</th><th>Cartões</th><th>Ofertas</th><th>Invest./mês</th><th>Notas</th><th></th></tr></thead>
+              <tbody>${accRows||'<tr><td colspan="8" style="text-align:center;padding:1.5rem;color:var(--text2);font-size:12px">Nenhuma conta. Adicione acima.</td></tr>'}</tbody>
+            </table>
+          </div>
+          ${addAccForm}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  us(list);
+}
+
+function toggleCard(h){h.nextElementSibling.classList.toggle('open');h.querySelector('.chevron').classList.toggle('open');}
+function toggleRow(id){const el=document.getElementById(id);if(el)el.classList.toggle('open');}
+
+function askDeleteBM(bi){confirm2('Excluir BM',`Excluir a BM <span class="confirm-item">"${bms[bi].name}"</span>?<br><br>Todas as contas de anúncio e perfis vinculados serão removidos permanentemente.`,()=>{logChange(bms[bi].name,'BM excluída');bms.splice(bi,1);persist();rd();});}
+function askRmAcc(bi,ai){confirm2('Excluir conta de anúncio',`Remover a conta <span class="confirm-item">"${bms[bi].accounts[ai].name}"</span> da BM "${bms[bi].name}"?<br><br>Cartões e ofertas vinculados também serão removidos.`,()=>{logChange(bms[bi].name,`Conta "${bms[bi].accounts[ai].name}" removida`);bms[bi].accounts.splice(ai,1);persist();rd();});}
+function askRmPerfil(bi,pi){confirm2('Remover perfil',`Remover o perfil <span class="confirm-item">"${bms[bi].profiles[pi].name}"</span> da BM "${bms[bi].name}"?`,()=>{logChange(bms[bi].name,`Perfil "${bms[bi].profiles[pi].name}" removido`);bms[bi].profiles.splice(pi,1);persist();rd();});}
+function askRmCard(bi,ai,ci){confirm2('Remover cartão',`Remover o cartão <span class="confirm-item">${bms[bi].accounts[ai].cards[ci]}</span> da conta "${bms[bi].accounts[ai].name}"?`,()=>{const c=bms[bi].accounts[ai].cards[ci];logChange(bms[bi].name,`Cartão "${c}" removido`);bms[bi].accounts[ai].cards.splice(ci,1);persist();rd();});}
+function askRmOffer(bi,ai,oi){confirm2('Remover oferta',`Remover a oferta <span class="confirm-item">"${bms[bi].accounts[ai].offers[oi]}"</span> da conta "${bms[bi].accounts[ai].name}"?`,()=>{const o=bms[bi].accounts[ai].offers[oi];logChange(bms[bi].name,`Oferta "${o}" removida`);bms[bi].accounts[ai].offers.splice(oi,1);persist();rd();});}
+function askClearLog(){confirm2('Limpar histórico','Apagar todo o histórico de alterações? Esta ação não pode ser desfeita.',()=>{logs=[];persistLog();renderLog();});}
+
+function changeBM(bi,f,v){logChange(bms[bi].name,`${f} da BM → "${v}"`);bms[bi][f]=v;persist();}
+function changeAcc(bi,ai,f,v){logChange(bms[bi].name,`${f} de "${bms[bi].accounts[ai].name}" → "${v}"`);bms[bi].accounts[ai][f]=v;persist();rd();}
+function addPerfil(bi){const name=document.getElementById('pn-'+bi)?.value.trim();if(!name)return;bms[bi].profiles.push({name,email:document.getElementById('pe-'+bi)?.value.trim(),role:document.getElementById('pr-'+bi)?.value});logChange(bms[bi].name,`Perfil "${name}" adicionado`);persist();rd();}
+function addAcc(bi){const name=document.getElementById('aan-'+bi)?.value.trim();if(!name)return;const acc={name,id:document.getElementById('aai-'+bi)?.value.trim(),status:document.getElementById('aas-'+bi)?.value,cards:(document.getElementById('aac-'+bi)?.value||'').split(',').map(c=>c.trim()).filter(Boolean),offers:(document.getElementById('aao-'+bi)?.value||'').split(',').map(o=>o.trim()).filter(Boolean),invest:parseFloat(document.getElementById('aainv-'+bi)?.value)||0,dailyLimit:parseFloat(document.getElementById('aadl-'+bi)?.value)||0,notes:''};bms[bi].accounts.push(acc);logChange(bms[bi].name,`Conta "${name}" adicionada`);persist();rd();}
+function addCard(bi,ai){const v=document.getElementById('nc-'+bi+'-'+ai)?.value.trim();if(!v)return;bms[bi].accounts[ai].cards.push(v);logChange(bms[bi].name,`Cartão "${v}" adicionado a "${bms[bi].accounts[ai].name}"`);persist();rd();}
+function addOffer(bi,ai){const v=document.getElementById('no-'+bi+'-'+ai)?.value.trim();if(!v)return;bms[bi].accounts[ai].offers.push(v);logChange(bms[bi].name,`Oferta "${v}" adicionada a "${bms[bi].accounts[ai].name}"`);persist();rd();}
+
+function us(list){
+  document.getElementById('s-bms').textContent=list.length;
+  document.getElementById('s-active').textContent=list.reduce((s,b)=>s+b.accounts.filter(a=>a.status==='ativa').length,0);
+  document.getElementById('s-lim').textContent=list.reduce((s,b)=>s+b.accounts.filter(a=>a.status==='limitada').length,0);
+  document.getElementById('s-inv').textContent=fmt(list.reduce((s,b)=>s+b.accounts.reduce((ss,a)=>ss+(parseFloat(a.invest)||0),0),0));
+  document.getElementById('s-daily').textContent=fmt(list.reduce((s,b)=>s+b.accounts.reduce((ss,a)=>ss+(parseFloat(a.dailyLimit)||0),0),0));
+}
+
+function renderLog(){
+  const el=document.getElementById('logList');
+  el.innerHTML=logs.length?`<div class="log-list">${logs.map(l=>`<div class="log-item"><span class="log-time">${l.t}</span><span class="log-bm">${l.bm}</span><span class="log-msg">${l.msg}</span></div>`).join('')}</div>`:'<div class="empty">Nenhuma alteração registrada ainda.</div>';
+}
+
+function exportCSV(){
+  const rows=[['platform','bm_name','bm_id','bm_status','profile_name','profile_email','role','account_name','account_id','account_status','daily_limit','cards','offers','investment','notes']];
+  bms.forEach(bm=>bm.accounts.forEach((a,ai)=>{const p=bm.profiles?.[ai]||{};rows.push([bm.platform,bm.name,bm.bmId,bm.status,p.name||'',p.email||'',p.role||'',a.name,a.id,a.status,a.dailyLimit||0,(a.cards||[]).join(';'),(a.offers||[]).join(';'),a.invest,a.notes]);}));
+  const csv=rows.map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='bms.csv';a.click();
+}
+
+function gs(n){
+  if(n===2&&!document.getElementById('fn').value.trim()){alert('Informe o nome da BM.');return;}
+  [1,2,3].forEach(i=>document.getElementById('s'+i).style.display=i===n?'block':'none');
+  const steps=['BM','Perfis','Contas'];
+  document.getElementById('prog').innerHTML=steps.map((s,i)=>{const num=i+1,d=num<n,a=num===n;
+    return`${i>0?'<div class="pl"></div>':''}
+    <div style="display:flex;align-items:center;gap:7px;font-size:13px;">
+      <div class="pd ${d?'done':a?'act':''}">${d?'✓':num}</div>
+      <span style="font-weight:${a?600:400};color:${a?'var(--text)':'var(--text2)'}">${s}</span>
+    </div>`;}).join('');
+}
+function resetForm(){
+  fpc=0;fac=0;
+  ['fn','fi','fno'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fp').value='meta';
+  document.getElementById('fst').value='ativa';
+  document.getElementById('fpl').innerHTML='';
+  document.getElementById('fal').innerHTML='';
+  document.getElementById('toast').style.display='none';
+  afp();afa();gs(1);
+}
+function afp(p){
+  fpc++;const id='fp'+fpc;const d=document.createElement('div');d.className='dyn';d.id=id;
+  d.innerHTML=`<button class="btn xs danger" style="position:absolute;top:9px;right:9px;" onclick="document.getElementById('${id}').remove()">✕</button>
+  <div class="r3"><div class="fg" style="margin:0"><label>Nome</label><input class="ppn" placeholder="Nome completo" value="${p?.name||''}"></div>
+  <div class="fg" style="margin:0"><label>E-mail</label><input class="ppe" placeholder="email@..." value="${p?.email||''}"></div>
+  <div class="fg" style="margin:0"><label>Cargo</label><select class="ppr">${['Admin','Analista','Operador','Financeiro','Editor'].map(r=>`<option ${p?.role===r?'selected':''}>${r}</option>`).join('')}</select></div></div>`;
+  document.getElementById('fpl').appendChild(d);
+}
+function afa(a){
+  fac++;const id='fa'+fac;const d=document.createElement('div');d.className='dyn';d.id=id;
+  d.innerHTML=`<button class="btn xs danger" style="position:absolute;top:9px;right:9px;" onclick="document.getElementById('${id}').remove()">✕</button>
+  <div class="r2" style="margin-bottom:9px">
+    <div class="fg" style="margin:0"><label>Nome da conta</label><input class="aan" placeholder="Conta BR - Produto A" value="${a?.name||''}"></div>
+    <div class="fg" style="margin:0"><label>ID</label><input class="aai2" placeholder="act_12345" value="${a?.id||''}"></div>
+  </div>
+  <div class="r3" style="margin-bottom:9px">
+    <div class="fg" style="margin:0"><label>Status</label><select class="aas">${['ativa','pausada','limitada'].map(s=>`<option ${a?.status===s?'selected':''}>${s}</option>`).join('')}</select></div>
+    <div class="fg" style="margin:0"><label>Invest. mensal (R$)</label><input type="number" class="aainv" placeholder="0" value="${a?.invest||''}"></div>
+    <div class="fg" style="margin:0"><label>Limite diário (R$)</label><input type="number" class="aadl" placeholder="0" value="${a?.dailyLimit||''}"></div>
+  </div>
+  <div class="r2">
+    <div class="fg" style="margin:0"><label>Cartões (vírgula)</label><input class="aac2" placeholder="**** 1234, **** 5678" value="${(a?.cards||[]).join(', ')}"></div>
+    <div class="fg" style="margin:0"><label>Ofertas (vírgula)</label><input class="aao2" placeholder="Produto A, Produto B" value="${(a?.offers||[]).join(', ')}"></div>
+  </div>`;
+  document.getElementById('fal').appendChild(d);
+}
+function saveBM(){
+  const profiles=[...document.getElementById('fpl').children].map(d=>({name:d.querySelector('.ppn').value.trim(),email:d.querySelector('.ppe').value.trim(),role:d.querySelector('.ppr').value})).filter(p=>p.name);
+  const accounts=[...document.getElementById('fal').children].map(d=>({name:d.querySelector('.aan').value.trim(),id:d.querySelector('.aai2').value.trim(),status:d.querySelector('.aas').value,cards:(d.querySelector('.aac2').value||'').split(',').map(c=>c.trim()).filter(Boolean),offers:(d.querySelector('.aao2').value||'').split(',').map(o=>o.trim()).filter(Boolean),invest:parseFloat(d.querySelector('.aainv').value)||0,dailyLimit:parseFloat(d.querySelector('.aadl').value)||0,notes:''})).filter(a=>a.name);
+  const bm={platform:document.getElementById('fp').value,name:document.getElementById('fn').value.trim(),bmId:document.getElementById('fi').value.trim(),status:document.getElementById('fst').value,notes:document.getElementById('fno').value.trim(),profiles,accounts,created_at:new Date().toLocaleDateString('pt-BR')};
+  bms.push(bm);logChange(bm.name,'BM cadastrada');persist();
+  const t=document.getElementById('toast');t.textContent=`✓ BM "${bm.name}" cadastrada com sucesso!`;t.style.display='block';
+  setTimeout(()=>goTab('dash',document.querySelectorAll('.nt')[0]),1200);
+}
+
+load();rd();
+</script>
+</body>
+</html>
